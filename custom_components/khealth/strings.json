@@ -8,20 +8,13 @@
           "url": "Server URL",
           "api_token": "API Token"
         }
-      },
-      "device": {
-        "title": "Select Notification Device",
-        "description": "Choose which device should receive kHealth notifications.",
-        "data": {
-          "notify_device": "Notification Device"
-        }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to kHealth server",
       "invalid_auth": "Invalid API token",
-      "no_devices": "No mobile app notification services found. Install the HA Companion App.",
-      "unknown": "An unexpected error occurred"
+      "unknown": "An unexpected error occurred",
+      "no_notify_script": "Home Assistant has no script.notify_karl. Create it first: kHealth pushes through it."
     },
     "abort": {
       "already_configured": "This kHealth account is already configured"

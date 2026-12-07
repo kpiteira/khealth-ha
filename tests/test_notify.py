@@ -57,13 +57,41 @@ async def _setup_integration(
 # --- Notification sending ---
 
 
+async def test_entry_naming_a_deleted_phone_still_pushes_via_notify_karl(
+    hass: HomeAssistant,
+) -> None:
+    """Regression (kpiteira/homelab#124): the entry still names mobile_app_kphone16,
+    which no longer exists. Reminders must go through script.notify_karl anyway."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="kHealth",
+        data={
+            "url": "http://khealth.example.com",
+            "api_token": "test-token-123",
+            "notify_device": "mobile_app_kphone16",
+        },
+        unique_id="khealth_1",
+    )
+    notify_mock = AsyncMock()
+    hass.services.async_register("script", "notify_karl", notify_mock)
+
+    await _setup_integration(hass, entry, POLL_WITH_MOVEMENT)
+
+    assert notify_mock.call_count == 1
+    data = notify_mock.call_args[0][0].data
+    assert data["title"] == "kHealth"
+    assert data["level"] == "normal"
+    assert data["tag"] == "khealth-movement"
+    assert data["actions"][0]["action"] == "KHEALTH_DONE_42"
+
+
 async def test_new_reminder_triggers_notification(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
 ) -> None:
     """Test: new reminder in coordinator data triggers notification send."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
 
@@ -80,12 +108,12 @@ async def test_notification_includes_action_buttons(
 ) -> None:
     """Test: notification includes correct action buttons (Done, Skip, Snooze, Alternative)."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
 
     service_data = notify_mock.call_args[0][0].data
-    actions = service_data["data"]["actions"]
+    actions = service_data["actions"]
     action_titles = [a["title"] for a in actions]
     assert action_titles == ["Done", "Skip", "Snooze", "Alternative..."]
 
@@ -105,7 +133,7 @@ async def test_reminder_disappearing_triggers_dismiss(
 ) -> None:
     """Test: reminder disappearing triggers notification dismiss."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     # Start with movement reminder
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
@@ -122,7 +150,7 @@ async def test_reminder_disappearing_triggers_dismiss(
     assert notify_mock.call_count == 1
     service_data = notify_mock.call_args[0][0].data
     assert service_data["message"] == "clear_notification"
-    assert service_data["data"]["tag"] == "khealth-movement"
+    assert service_data["tag"] == "khealth-movement"
 
 
 async def test_same_reminder_no_duplicate_notification(
@@ -131,7 +159,7 @@ async def test_same_reminder_no_duplicate_notification(
 ) -> None:
     """Test: same reminder ID does not trigger duplicate notification."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
     assert notify_mock.call_count == 1
@@ -159,7 +187,7 @@ async def test_reminder_id_changes_sends_new_without_dismiss(
     dismiss that could race and clear the new notification.
     """
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
     assert notify_mock.call_count == 1
@@ -199,7 +227,7 @@ async def test_action_done_calls_acknowledge_api(
 ) -> None:
     """Test: action event with KHEALTH_DONE prefix calls acknowledge API with 'done'."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
     notify_mock.reset_mock()
@@ -219,7 +247,7 @@ async def test_action_done_calls_acknowledge_api(
         if c[0][0].data.get("message") == "clear_notification"
     ]
     assert len(dismiss_calls) == 1
-    assert dismiss_calls[0][0][0].data["data"]["tag"] == "khealth-movement"
+    assert dismiss_calls[0][0][0].data["tag"] == "khealth-movement"
 
 
 async def test_action_alt_sends_notes_from_reply_text(
@@ -228,7 +256,7 @@ async def test_action_alt_sends_notes_from_reply_text(
 ) -> None:
     """Test: action event with KHEALTH_ALT prefix sends notes from reply_text."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
 
@@ -247,7 +275,7 @@ async def test_action_already_acked_409_dismissed_silently(
 ) -> None:
     """Test: action event for already-acked reminder (409) dismissed silently."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
     notify_mock.reset_mock()
@@ -274,7 +302,7 @@ async def test_non_khealth_action_ignored(
 ) -> None:
     """Test: non-KHEALTH action events are ignored."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
     notify_mock.reset_mock()
@@ -296,7 +324,7 @@ async def test_api_error_on_ack_shows_error_notification(
 ) -> None:
     """Test: API error on ack shows error notification."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
     notify_mock.reset_mock()
@@ -329,7 +357,7 @@ async def test_same_id_different_refired_at_triggers_new_notification(
 ) -> None:
     """Test: same reminder ID with different refired_at triggers new notification."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
     assert notify_mock.call_count == 1
@@ -363,7 +391,7 @@ async def test_same_id_same_refired_at_no_duplicate(
 ) -> None:
     """Test: same reminder ID with same refired_at does not trigger duplicate."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     # Start with refired reminder
     refired_reminder = {
@@ -395,7 +423,7 @@ async def test_listener_cleaned_up_on_unload(
 ) -> None:
     """Test: event listener is cleaned up on unload."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_MOVEMENT)
 

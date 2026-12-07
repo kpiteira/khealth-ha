@@ -10,6 +10,8 @@ import aiohttp
 
 from homeassistant.core import Event, HomeAssistant, callback
 
+from .const import NOTIFY_SCRIPT
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,14 +31,12 @@ class KhealthNotificationManager:
     def __init__(
         self,
         hass: HomeAssistant,
-        notify_device: str,
         api_url: str,
         api_token: str,
         session: aiohttp.ClientSession,
     ) -> None:
         """Initialize the notification manager."""
         self._hass = hass
-        self._notify_device = notify_device
         self._api_url = api_url.rstrip("/")
         self._api_token = api_token
         self._session = session
@@ -94,33 +94,35 @@ class KhealthNotificationManager:
 
             self._last_seen[rtype] = new_key
 
+    async def _push(self, data: dict[str, Any]) -> None:
+        """Push through script.notify_karl, the one place that names the phone."""
+        await self._hass.services.async_call("script", NOTIFY_SCRIPT, data)
+
     async def _send_notification(self, reminder: dict, rtype: str) -> None:
-        """Send an actionable notification via the Companion App."""
+        """Send an actionable notification via script.notify_karl."""
         rid = reminder["id"]
         try:
-            await self._hass.services.async_call(
-                "notify",
-                self._notify_device,
+            await self._push(
                 {
-                    "message": reminder["message"],
                     "title": "kHealth",
-                    "data": {
-                        "tag": f"khealth-{rtype}",
-                        "group": "khealth",
-                        "actions": [
-                            {"action": f"KHEALTH_DONE_{rid}", "title": "Done"},
-                            {"action": f"KHEALTH_SKIP_{rid}", "title": "Skip"},
-                            {"action": f"KHEALTH_SNOOZE_{rid}", "title": "Snooze"},
-                            {
-                                "action": f"KHEALTH_ALT_{rid}",
-                                "title": "Alternative...",
-                                "behavior": "textInput",
-                                "textInputButtonTitle": "Send",
-                                "textInputPlaceholder": "What did you do instead?",
-                            },
-                        ],
-                    },
-                },
+                    "message": reminder["message"],
+                    # normal: audible by day, silent at night (notify_karl decides)
+                    "level": "normal",
+                    "tag": f"khealth-{rtype}",
+                    "group": "khealth",
+                    "actions": [
+                        {"action": f"KHEALTH_DONE_{rid}", "title": "Done"},
+                        {"action": f"KHEALTH_SKIP_{rid}", "title": "Skip"},
+                        {"action": f"KHEALTH_SNOOZE_{rid}", "title": "Snooze"},
+                        {
+                            "action": f"KHEALTH_ALT_{rid}",
+                            "title": "Alternative...",
+                            "behavior": "textInput",
+                            "textInputButtonTitle": "Send",
+                            "textInputPlaceholder": "What did you do instead?",
+                        },
+                    ],
+                }
             )
         except Exception:
             _LOGGER.exception("Failed to send kHealth notification for %s", rtype)
@@ -128,13 +130,12 @@ class KhealthNotificationManager:
     async def _dismiss_notification(self, rtype: str) -> None:
         """Dismiss a notification by tag."""
         try:
-            await self._hass.services.async_call(
-                "notify",
-                self._notify_device,
+            await self._push(
                 {
+                    "title": "kHealth",
                     "message": "clear_notification",
-                    "data": {"tag": f"khealth-{rtype}"},
-                },
+                    "tag": f"khealth-{rtype}",
+                }
             )
         except Exception:
             _LOGGER.exception("Failed to dismiss kHealth notification for %s", rtype)
@@ -177,13 +178,11 @@ class KhealthNotificationManager:
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.error("Failed to acknowledge reminder %d: %s", reminder_id, err)
             # Send error notification
-            await self._hass.services.async_call(
-                "notify",
-                self._notify_device,
+            await self._push(
                 {
-                    "message": "Failed to record response. Please try again.",
                     "title": "kHealth Error",
-                },
+                    "message": "Failed to record response. Please try again.",
+                }
             )
             return
 
