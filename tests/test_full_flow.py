@@ -70,7 +70,7 @@ async def test_full_flow_new_reminder_triggers_notification(
 ) -> None:
     """Scenario 2: New reminder triggers notification with correct action buttons."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     with aioresponses() as mock_api:
         mock_api.get(POLL_URL, payload=POLL_WITH_MOVEMENT)
@@ -83,7 +83,7 @@ async def test_full_flow_new_reminder_triggers_notification(
     assert service_call.data["message"] == "Air squats x 10"
     assert service_call.data["title"] == "kHealth"
 
-    actions = service_call.data["data"]["actions"]
+    actions = service_call.data["actions"]
     assert len(actions) == 4
     assert actions[0] == {"action": "KHEALTH_DONE_42", "title": "Done"}
     assert actions[1] == {"action": "KHEALTH_SKIP_42", "title": "Skip"}
@@ -98,7 +98,7 @@ async def test_full_flow_reminder_disappears_triggers_dismiss(
 ) -> None:
     """Scenario 3: Reminder disappearing (acked on Telegram) triggers HA dismiss."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     # Initial poll: movement reminder active
     with aioresponses() as mock_api:
@@ -120,7 +120,7 @@ async def test_full_flow_reminder_disappears_triggers_dismiss(
     assert notify_mock.call_count == 1
     service_call = notify_mock.call_args[0][0]
     assert service_call.data["message"] == "clear_notification"
-    assert service_call.data["data"]["tag"] == "khealth-movement"
+    assert service_call.data["tag"] == "khealth-movement"
 
 
 async def test_full_flow_action_event_triggers_acknowledge(
@@ -129,7 +129,7 @@ async def test_full_flow_action_event_triggers_acknowledge(
 ) -> None:
     """Scenario 4: Tapping Done fires action event → calls acknowledge API → dismisses."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     with aioresponses() as mock_api:
         mock_api.get(POLL_URL, payload=POLL_WITH_MOVEMENT)
@@ -154,7 +154,7 @@ async def test_full_flow_action_event_triggers_acknowledge(
         if c[0][0].data.get("message") == "clear_notification"
     ]
     assert len(dismiss_calls) == 1
-    assert dismiss_calls[0][0][0].data["data"]["tag"] == "khealth-movement"
+    assert dismiss_calls[0][0][0].data["tag"] == "khealth-movement"
 
 
 async def test_full_flow_alternative_with_text_input(
@@ -163,7 +163,7 @@ async def test_full_flow_alternative_with_text_input(
 ) -> None:
     """Scenario 5: Alternative with text input → sends notes to acknowledge API."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     with aioresponses() as mock_api:
         mock_api.get(POLL_URL, payload=POLL_WITH_MOVEMENT)

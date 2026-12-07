@@ -88,7 +88,7 @@ async def test_first_poll_with_pending_reminder_sends_notification(
 ) -> None:
     """First poll sees active reminder → sends notification."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_42)
 
@@ -106,7 +106,7 @@ async def test_coordinator_failure_no_notification_sent(
 ) -> None:
     """Coordinator failure on subsequent poll → no notifications sent, entities unavailable."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_42)
     assert notify_mock.call_count == 1
@@ -134,7 +134,7 @@ async def test_reconnect_same_reminder_no_duplicate(
 ) -> None:
     """Reconnect: same reminder still pending → no duplicate notification."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_42)
     assert notify_mock.call_count == 1
@@ -169,7 +169,7 @@ async def test_reconnect_new_reminder_sends_notification(
 ) -> None:
     """Reconnect: new reminder appeared during outage → sends notification."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_42)
     assert notify_mock.call_count == 1
@@ -204,7 +204,7 @@ async def test_reconnect_reminder_changed_during_outage(
 ) -> None:
     """Reconnect: reminder changed during outage → send new (old replaced via tag)."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     # Start with reminder #42
     await _setup_integration(hass, mock_config_entry, POLL_WITH_42)
@@ -229,7 +229,7 @@ async def test_reconnect_reminder_changed_during_outage(
     assert notify_mock.call_count == 1
     # Verify it's the new reminder
     service_data = notify_mock.call_args[0][0].data
-    assert "KHEALTH_DONE_43" in service_data["data"]["actions"][0]["action"]
+    assert "KHEALTH_DONE_43" in service_data["actions"][0]["action"]
 
 
 # Scenario 4b: Reconnect — reminder gone during outage → dismiss
@@ -241,7 +241,7 @@ async def test_reconnect_reminder_gone_during_outage_dismisses(
 ) -> None:
     """Reconnect: reminder gone during outage → dismiss notification."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_42)
     assert notify_mock.call_count == 1
@@ -265,7 +265,7 @@ async def test_reconnect_reminder_gone_during_outage_dismisses(
     assert notify_mock.call_count == 1
     service_data = notify_mock.call_args[0][0].data
     assert service_data["message"] == "clear_notification"
-    assert service_data["data"]["tag"] == "khealth-movement"
+    assert service_data["tag"] == "khealth-movement"
 
 
 # Scenario 5: Coordinator recovery restores entities
@@ -277,7 +277,7 @@ async def test_coordinator_recovery_restores_entities(
 ) -> None:
     """Coordinator recovery after outage → entities restore with fresh data."""
     notify_mock = AsyncMock()
-    hass.services.async_register("notify", "mobile_app_karls_iphone", notify_mock)
+    hass.services.async_register("script", "notify_karl", notify_mock)
 
     await _setup_integration(hass, mock_config_entry, POLL_WITH_42)
     coordinator = hass.data[DOMAIN][mock_config_entry.entry_id]["coordinator"]

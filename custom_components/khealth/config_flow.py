@@ -11,7 +11,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_API_TOKEN, CONF_NOTIFY_DEVICE, CONF_URL, DOMAIN
+from .const import CONF_API_TOKEN, CONF_URL, DOMAIN, NOTIFY_SCRIPT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,12 +35,6 @@ class KhealthConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for kHealth."""
 
     VERSION = 1
-
-    def __init__(self) -> None:
-        """Initialize the config flow."""
-        self._url: str | None = None
-        self._api_token: str | None = None
-        self._user_id: int | None = None
 
     async def _validate_credentials(self, url: str, token: str) -> dict[str, Any]:
         """Validate credentials by calling the kHealth API.
@@ -79,16 +73,6 @@ class KhealthConfigFlow(ConfigFlow, domain=DOMAIN):
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnect(str(err)) from err
 
-    def _discover_mobile_devices(self) -> list[str]:
-        """Discover available mobile_app notification services."""
-        services = self.hass.services.async_services()
-        notify_services = services.get("notify", {})
-        return [
-            name
-            for name in notify_services
-            if name.startswith("mobile_app_")
-        ]
-
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -114,44 +98,18 @@ class KhealthConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(f"khealth_{user_id}")
                 self._abort_if_unique_id_configured()
 
-                # Check for mobile devices before proceeding
-                devices = self._discover_mobile_devices()
-                if not devices:
-                    errors["base"] = "no_devices"
+                # Pushes go through script.notify_karl (see const.py); without it
+                # every reminder would fail with ServiceNotFound.
+                if not self.hass.services.has_service("script", NOTIFY_SCRIPT):
+                    errors["base"] = "no_notify_script"
                 else:
-                    self._url = url
-                    self._api_token = token
-                    self._user_id = user_id
-                    return await self.async_step_device()
+                    return self.async_create_entry(
+                        title="kHealth",
+                        data={CONF_URL: url, CONF_API_TOKEN: token},
+                    )
 
         return self.async_show_form(
             step_id="user",
             data_schema=STEP_USER_DATA_SCHEMA,
             errors=errors,
-        )
-
-    async def async_step_device(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Handle step 2: notification device selection."""
-        if user_input is not None:
-            return self.async_create_entry(
-                title="kHealth",
-                data={
-                    CONF_URL: self._url,
-                    CONF_API_TOKEN: self._api_token,
-                    CONF_NOTIFY_DEVICE: user_input[CONF_NOTIFY_DEVICE],
-                },
-            )
-
-        devices = self._discover_mobile_devices()
-        device_schema = vol.Schema(
-            {
-                vol.Required(CONF_NOTIFY_DEVICE): vol.In(devices),
-            }
-        )
-
-        return self.async_show_form(
-            step_id="device",
-            data_schema=device_schema,
         )

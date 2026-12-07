@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_API_TOKEN, CONF_NOTIFY_DEVICE, CONF_URL, DOMAIN
+from .const import CONF_API_TOKEN, CONF_URL, DOMAIN
 from .coordinator import KhealthCoordinator
 from .notify import KhealthNotificationManager
 
@@ -28,7 +28,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     notify_mgr = KhealthNotificationManager(
         hass=hass,
-        notify_device=entry.data[CONF_NOTIFY_DEVICE],
         api_url=entry.data[CONF_URL],
         api_token=entry.data[CONF_API_TOKEN],
         session=session,
