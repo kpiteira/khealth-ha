@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "codeowners": ["@kpiteira"],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["script"],
   "documentation": "https://github.com/kpiteira/khealth-ha",
   "integration_type": "service",
   "iot_class": "cloud_polling",

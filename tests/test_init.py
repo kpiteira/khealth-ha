@@ -55,3 +55,22 @@ async def test_unload_entry(
     assert result is True
     assert mock_config_entry.state is ConfigEntryState.NOT_LOADED
     assert mock_config_entry.entry_id not in hass.data[DOMAIN]
+
+
+async def test_setup_brings_up_script_first(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Every push goes through script.notify_karl, so on a restart the script
+    integration must be set up before kHealth sends its first reminder; a reminder
+    whose push fails is recorded as seen and never retried."""
+    assert "script" not in hass.config.components
+
+    with aioresponses() as mock_api:
+        mock_api.get(_poll_url(mock_config_entry), payload=POLL_RESPONSE)
+        mock_config_entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert "script" in hass.config.components
