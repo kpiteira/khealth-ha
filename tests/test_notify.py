@@ -60,15 +60,15 @@ async def _setup_integration(
 async def test_entry_naming_a_deleted_phone_still_pushes_via_notify_karl(
     hass: HomeAssistant,
 ) -> None:
-    """Regression (kpiteira/homelab#124): the entry still names mobile_app_kphone16,
-    which no longer exists. Reminders must go through script.notify_karl anyway."""
+    """Regression: the entry still names a phone notify service that no longer
+    exists. Reminders must go through script.notify_karl anyway."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="kHealth",
         data={
             "url": "http://khealth.example.com",
             "api_token": "test-token-123",
-            "notify_device": "mobile_app_kphone16",
+            "notify_device": "mobile_app_old_phone",
         },
         unique_id="khealth_1",
     )

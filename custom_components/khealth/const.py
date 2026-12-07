@@ -11,7 +11,7 @@ DOMAIN = "khealth"
 CONF_URL = "url"
 CONF_API_TOKEN = "api_token"
 # Pushes go through this Home Assistant script, which alone names the phone and
-# decides how loud a push is (kpiteira/homelab#124). Changing phone is then one
+# decides how loud a push is. Changing phone is then one
 # edit in HA, not a re-setup of this integration. Its fields: title, message,
 # level (page|normal|info), tag, group, actions.
 NOTIFY_SCRIPT = "notify_karl"
